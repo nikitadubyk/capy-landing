@@ -1,7 +1,30 @@
 import type { MDXComponents } from "mdx/types";
-import Image from "next/image";
+import { LazyImage } from "@/components/lazy-image";
+import { botUrl, botName, managerUrl, vkMessageUrl, mapUrls } from "@/lib/site";
+import type { ComponentProps } from "react";
+
+function ArticleLink(props: ComponentProps<"a">) {
+  const external = props.href?.startsWith("http");
+  return (
+    <a
+      className="text-primary-400 hover:text-primary-300 underline underline-offset-2 transition-colors"
+      target={external ? "_blank" : undefined}
+      rel={external ? "noopener noreferrer" : undefined}
+      {...props}
+    />
+  );
+}
 
 export const mdxComponents: MDXComponents = {
+  table: (props) => (
+    <div className="my-6 overflow-x-auto rounded-xl border border-ink-700">
+      <table className="w-full text-left text-sm text-ink-100" {...props} />
+    </div>
+  ),
+  th: (props) => <th scope="col" className="bg-ink-800 px-3 py-3" {...props} />,
+  td: (props) => (
+    <td className="border-t border-ink-700 px-3 py-3" {...props} />
+  ),
   h1: (props) => (
     <h1 className="text-3xl font-bold text-white mt-10 mb-4" {...props} />
   ),
@@ -47,23 +70,32 @@ export const mdxComponents: MDXComponents = {
       {...props}
     />
   ),
-  a: (props) => (
-    <a
-      className="text-primary-400 hover:text-primary-300 underline underline-offset-2 transition-colors"
-      target={props.href?.startsWith("http") ? "_blank" : undefined}
-      rel={props.href?.startsWith("http") ? "noopener noreferrer" : undefined}
-      {...props}
-    />
+  a: ArticleLink,
+  BotLink: ({ children }) => (
+    <ArticleLink href={botUrl}>{children ?? `@${botName}`}</ArticleLink>
   ),
-  img: ({ src, alt }) => (
-    <span className="block my-6 rounded-xl overflow-hidden">
-      <Image
-        width={800}
-        height={450}
-        src={src ?? ""}
-        alt={alt ?? ""}
-        className="w-full object-cover"
-      />
-    </span>
+  ContactLinks: () => (
+    <>
+      <ArticleLink href={managerUrl}>Telegram</ArticleLink> или{" "}
+      <ArticleLink href={vkMessageUrl}>ВКонтакте</ArticleLink>
+    </>
   ),
+  YandexMapLink: () => (
+    <ArticleLink href={mapUrls.yandex} data-route="yandex">
+      Открыть адрес в Яндекс Картах
+    </ArticleLink>
+  ),
+  img: ({ src, alt }) =>
+    src ? (
+      <span className="block my-6 rounded-xl overflow-hidden">
+        <LazyImage
+          sizes="(max-width: 720px) 100vw, 672px"
+          width={800}
+          height={450}
+          src={src}
+          alt={alt ?? ""}
+          className="w-full object-cover"
+        />
+      </span>
+    ) : null,
 };

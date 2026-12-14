@@ -1,84 +1,95 @@
 import Link from "next/link";
-import type { Metadata } from "next";
+import remarkGfm from "remark-gfm";
+import { Breadcrumbs } from "@/components/blog/breadcrumbs";
+import { OrderPanel } from "@/components/blog/order-panel";
+import { PostTags } from "@/components/blog/post-tags";
+import { RelatedPosts } from "@/components/blog/related-posts";
+import { JsonLd } from "@/components/json-ld";
+import {
+  absoluteUrl,
+  businessName,
+  businessId,
+  postPath,
+  previewUrl,
+} from "@/lib/site";
+import { pageMetadata } from "@/lib/metadata";
 import { notFound } from "next/navigation";
 import { MDXRemote } from "next-mdx-remote/rsc";
 
-import { getAllSlugs, getPostBySlug } from "@/lib";
+import { formatPostDate, getAllPosts, getPostBySlug } from "@/lib/blog";
 import { mdxComponents } from "@/components/blog/mdx";
+
+const publisher = {
+  "@type": "Organization",
+  "@id": businessId,
+  name: businessName,
+  url: absoluteUrl("/"),
+};
 
 interface Props {
   params: { slug: string };
 }
 
-/**
- * Generates static params for getStaticProps based on all available slugs.
- * Maps over all slugs and returns an array of objects with the slug property.
- * @returns {Array<{ slug: string }>} - Array of objects with the slug property for getStaticProps.
- */
-export function generateStaticParams() {
-  return getAllSlugs().map((slug) => ({ slug }));
-}
-/**
- * Generates metadata for a blog post.
- *
- * @param {{ params: { slug: string } }} props - Props object with the slug of the post.
- * @returns {Metadata} - Metadata object with title and description.
- */
+export const dynamicParams = false;
 
-export function generateMetadata({ params }: Props): Metadata {
+export function generateStaticParams() {
+  return getAllPosts().map(({ slug }) => ({ slug }));
+}
+
+export function generateMetadata({ params }: Props) {
   const post = getPostBySlug(params.slug);
-  if (!post) return {};
-  return {
-    description: post.description,
-    title: `${post.title} — Блог Копицентр`,
-  };
+  if (!post) notFound();
+  return pageMetadata(post);
 }
 
 export default function PostPage({ params }: Props) {
   const post = getPostBySlug(params.slug);
   if (!post) notFound();
 
-  const formattedDate = new Date(post.date).toLocaleDateString("ru-RU", {
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-  });
-
   return (
-    <main className="min-h-screen bg-ink-950 pt-24 pb-16 px-4 sm:px-6">
+    <main className="min-h-screen bg-ink-950 pt-10 pb-16 px-4 sm:px-6">
       <article className="max-w-2xl mx-auto">
-        <Link
-          href="/blog"
-          className="inline-flex items-center gap-2 text-ink-500 hover:text-primary-400 transition-colors text-sm mb-8"
-        >
-          ← Все статьи
-        </Link>
+        <Breadcrumbs post={post} />
+        <JsonLd
+          data={{
+            "@context": "https://schema.org",
+            "@type": "BlogPosting",
+            mainEntityOfPage: absoluteUrl(postPath(post.slug)),
+            headline: post.title,
+            description: post.description,
+            datePublished: post.date,
+            dateModified: post.updated,
+            author: publisher,
+            publisher,
+            image: previewUrl(post.slug),
+            inLanguage: "ru",
+          }}
+        />
 
-        <div className="flex flex-wrap gap-2 mb-4">
-          {post.tags.map((tag) => (
-            <span
-              key={tag}
-              className="text-xs bg-primary-500/10 text-primary-400 px-2.5 py-1 rounded-full border border-primary-500/20"
-            >
-              {tag}
-            </span>
-          ))}
-        </div>
-
+        <PostTags tags={post.tags} className="mb-4" />
         <h1 className="text-3xl sm:text-4xl font-bold text-white mb-4 leading-tight">
           {post.title}
         </h1>
 
-        <div className="flex items-center gap-4 text-sm text-ink-500 mb-10 pb-8 border-b border-ink-800">
-          <time dateTime={post.date}>{formattedDate}</time>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-300 mb-10 pb-8 border-b border-ink-800">
+          <Link href="/" className="text-primary-400 hover:underline">
+            {businessName}
+          </Link>
+          <time dateTime={post.date}>{formatPostDate(post.date)}</time>
           <span>·</span>
           <span>{post.readingTime}</span>
         </div>
 
         <div className="prose-custom">
-          <MDXRemote source={post.content} components={mdxComponents} />
+          <MDXRemote
+            source={post.content}
+            components={mdxComponents}
+            options={{ mdxOptions: { remarkPlugins: [remarkGfm] } }}
+          />
         </div>
 
+        <OrderPanel action={post.action} />
+        <RelatedPosts post={post} />
         <div className="mt-12 pt-8 border-t border-ink-800">
           <Link
             href="/blog"
